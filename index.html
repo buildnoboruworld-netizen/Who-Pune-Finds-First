@@ -44,6 +44,22 @@ select{font:inherit;font-size:14px;border:1px solid var(--line);background:var(-
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .chip{font:inherit;font-size:13px;font-weight:500;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;cursor:pointer;color:var(--mute)}
 .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.ms{position:relative}
+.msbtn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:10px 16px;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:10px;white-space:nowrap;min-width:150px;justify-content:space-between}
+.msbtn.active{border-color:var(--g);background:var(--gl);color:var(--gd);font-weight:600}
+.mspanel{display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.12);width:260px;padding:10px}
+.ms.open .mspanel{display:block}
+.mshead{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--soft);padding:4px 6px 8px}
+.mshead button,.clearall{font:inherit;font-size:13px;font-weight:600;color:var(--gd);background:none;border:0;cursor:pointer}
+.mslist{max-height:280px;overflow:auto}
+.mslist label{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:8px;font-size:14px;cursor:pointer}
+.mslist label:hover{background:var(--bg)}
+.mslist input{width:17px;height:17px;accent-color:#3f7d1c;cursor:pointer}
+.mslist .n{margin-left:auto;font-size:12px;color:var(--soft)}
+.msdone{width:100%;margin-top:8px;font:inherit;font-size:14px;font-weight:600;background:var(--ink);color:#fff;border:0;border-radius:999px;padding:9px;cursor:pointer}
+.actfilters{display:contents}
+.tag{font-size:12.5px;font-weight:500;background:var(--gl);border:1px solid var(--gb);color:var(--gd);border-radius:999px;padding:5px 8px 5px 12px;display:inline-flex;align-items:center;gap:6px}
+.tag button{border:0;background:none;color:var(--gd);cursor:pointer;font-size:15px;line-height:1;padding:0 2px}
 .count{font-size:13px;color:var(--soft);margin-left:auto}
 /* list */
 main{padding:20px 0 10px}
@@ -83,7 +99,7 @@ main{padding:20px 0 10px}
 .cta:hover{background:#68b631}
 .share{font:inherit;font-size:13px;background:none;border:0;color:var(--gd);font-weight:600;cursor:pointer;margin-left:10px}
 .row{scroll-margin-top:150px}
-@media(max-width:700px){.controls{position:static}.row{scroll-margin-top:16px}.chips{gap:6px}.chip{padding:5px 12px}select{flex:1 1 140px}}
+@media(max-width:700px){.controls{position:static}.row{scroll-margin-top:16px}.chips{gap:6px}.chip{padding:5px 12px}select{flex:1 1 140px}.ms{flex:1 1 140px}.msbtn{width:100%}.mspanel{width:min(300px,calc(100vw - 40px))}}
 .empty{text-align:center;color:var(--mute);padding:40px 0;display:none}
 /* sections */
 section.block{padding:56px 0 10px}
@@ -137,7 +153,14 @@ footer .frow{border-top:1px solid var(--line);padding-top:28px}
   <div class="wrap">
     <div class="crow">
       <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search your café or area, e.g. Baner" autocomplete="off"></label>
-      <select id="area" aria-label="Area"><option value="">All areas</option></select>
+      <div class="ms" id="ms">
+        <button type="button" class="msbtn" id="msbtn" aria-haspopup="true" aria-expanded="false"><span id="mslabel">All areas</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="mspanel" id="mspanel" role="menu">
+          <div class="mshead"><span>Pick one or more areas</span><button type="button" id="msclear">Clear</button></div>
+          <div class="mslist" id="mslist"></div>
+          <button type="button" class="msdone" id="msdone">Done</button>
+        </div>
+      </div>
       <select id="sort" aria-label="Sort">
         <option value="rank">Sort: Rank</option>
         <option value="rating">Sort: Google rating</option>
@@ -147,9 +170,11 @@ footer .frow{border-top:1px solid var(--line);padding-top:28px}
       </select>
     </div>
     <div class="chips">
-      <button class="chip on" data-k="type" data-v="">All</button>
-      <button class="chip" data-k="type" data-v="Cafe">Cafés</button>
-      <button class="chip" data-k="type" data-v="Bakery">Bakeries</button>
+      <button class="chip on" data-v="">All</button>
+      <button class="chip" data-v="Cafe">Cafés</button>
+      <button class="chip" data-v="Bakery">Bakeries</button>
+      <span class="actfilters" id="actfilters"></span>
+      <button class="clearall" id="clearall" hidden>Clear all filters</button>
       <span class="count" id="count"></span>
     </div>
   </div>
@@ -213,7 +238,7 @@ const SIG = [
 const fmt = n => n.toLocaleString("en-IN");
 const k = n => n >= 1000 ? (n/1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/,"") + "K" : String(n);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const state = {q:"", area:"", sort:"rank", type:""};
+const state = {q:"", areas:new Set(), sort:"rank", types:new Set()};
 let openId = null;
 
 // stats
@@ -225,8 +250,8 @@ document.getElementById("bandcta").href = `https://wa.me/${WA}?text=${encodeURIC
 
 // areas
 const areas = [...new Set(DATA.flatMap(r=>r.areas))].sort();
-const areaSel = document.getElementById("area");
-areaSel.innerHTML += areas.map(a=>`<option>${esc(a)}</option>`).join("");
+const areaCount = a => DATA.filter(r=>r.areas.includes(a)).length;
+document.getElementById("mslist").innerHTML = areas.map(a=>`<label><input type="checkbox" value="${esc(a)}"><span>${esc(a)}</span><span class="n">${areaCount(a)}</span></label>`).join("");
 
 function rawLine(r, key){
   switch(key){
@@ -265,8 +290,8 @@ function rowHTML(r){
 }
 function render(){
   let rows = DATA.filter(r=>{
-    if(state.type && !r.type.includes(state.type)) return false;
-    if(state.area && !r.areas.includes(state.area)) return false;
+    if(state.types.size && ![...state.types].some(t=>r.type.includes(t))) return false;
+    if(state.areas.size && !r.areas.some(a=>state.areas.has(a))) return false;
     if(state.q){ const q = state.q.toLowerCase(); if(!(r.name.toLowerCase().includes(q) || r.areas.join(" ").toLowerCase().includes(q))) return false; }
     return true;
   });
@@ -286,13 +311,38 @@ document.getElementById("list").addEventListener("click", e=>{
   document.querySelectorAll(".row").forEach(el=>{ const on = el.id === openId; el.classList.toggle("open", on); el.querySelector(".rhead").setAttribute("aria-expanded", on); });
   if(openId) history.replaceState(null,"","#"+openId); else history.replaceState(null,"",location.pathname+location.search);
 });
-document.getElementById("q").addEventListener("input", e=>{state.q=e.target.value.trim(); render();});
-areaSel.addEventListener("change", e=>{state.area=e.target.value; render();});
+document.getElementById("q").addEventListener("input", e=>{state.q=e.target.value.trim(); syncFilters(); render();});
+const ms = document.getElementById("ms"), msbtn = document.getElementById("msbtn");
+function setOpen(on){ ms.classList.toggle("open", on); msbtn.setAttribute("aria-expanded", on); }
+msbtn.addEventListener("click", e=>{ e.stopPropagation(); setOpen(!ms.classList.contains("open")); });
+document.getElementById("msdone").addEventListener("click", ()=>setOpen(false));
+document.addEventListener("click", e=>{ if(!ms.contains(e.target)) setOpen(false); });
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") setOpen(false); });
+document.getElementById("mslist").addEventListener("change", e=>{
+  const v = e.target.value; e.target.checked ? state.areas.add(v) : state.areas.delete(v); syncFilters(); render();
+});
+document.getElementById("msclear").addEventListener("click", ()=>{ state.areas.clear(); syncFilters(); render(); });
+document.getElementById("clearall").addEventListener("click", ()=>{
+  state.areas.clear(); state.types.clear(); state.q=""; document.getElementById("q").value=""; syncFilters(); render();
+});
+document.getElementById("actfilters").addEventListener("click", e=>{
+  const b = e.target.closest("[data-rm]"); if(!b) return; state.areas.delete(b.dataset.rm); syncFilters(); render();
+});
+function syncFilters(){
+  document.querySelectorAll("#mslist input").forEach(i=>i.checked = state.areas.has(i.value));
+  const n = state.areas.size;
+  document.getElementById("mslabel").textContent = n===0 ? "All areas" : n===1 ? [...state.areas][0] : n + " areas";
+  msbtn.classList.toggle("active", n>0);
+  document.getElementById("actfilters").innerHTML = [...state.areas].map(a=>`<span class="tag">${esc(a)}<button data-rm="${esc(a)}" aria-label="Remove ${esc(a)}">×</button></span>`).join("");
+  document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on", c.dataset.v==="" ? state.types.size===0 : state.types.has(c.dataset.v)));
+  document.getElementById("clearall").hidden = !(n || state.types.size || state.q);
+}
 document.getElementById("sort").addEventListener("change", e=>{state.sort=e.target.value; render();});
 document.querySelectorAll(".chip").forEach(c=>c.addEventListener("click", ()=>{
-  const kk = c.dataset.k; state[kk] = c.dataset.v;
-  document.querySelectorAll(`.chip[data-k="${kk}"]`).forEach(x=>x.classList.toggle("on", x===c));
-  render();
+  const v = c.dataset.v;
+  if(v==="") state.types.clear(); else state.types.has(v) ? state.types.delete(v) : state.types.add(v);
+  if(state.types.size===2) state.types.clear();
+  syncFilters(); render();
 }));
 // deep link: /#slug opens and highlights that café
 function openFromHash(){
